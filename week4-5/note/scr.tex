@@ -1,0 +1,181 @@
+\documentclass[a4paper, 11pt]{article}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools} % \coloneqq, etc.
+\usepackage{bm}
+\usepackage{tikz}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning}
+
+% Chinese comments work when compiled with XeLaTeX/LuaLaTeX;
+% the file still compiles with PdfLaTeX.
+\usepackage{iftex}
+\ifXeTeX\usepackage[UTF8]{ctex}\fi
+\ifLuaTeX\usepackage[UTF8]{ctex}\fi
+
+% Useful shorthand for this paper.
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\Kron}{\otimes}          % Kronecker product
+\newcommand{\Had}{\circ}             % Hadamard product
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}   % partial derivative
+
+% Paired delimiters. mathtools supplies \DeclarePairedDelimiter but does NOT
+% predefine \abs/\norm, so they are declared here. Star form (\abs*{X}) auto-sizes.
+\DeclarePairedDelimiter\abs{\lvert}{\rvert}    % |x|   scalar absolute value
+\DeclarePairedDelimiter\dt{\lvert}{\rvert}     % |X|   determinant (Minka's notation)
+\DeclarePairedDelimiter\norm{\lVert}{\rVert}   % ||X|| norm
+\DeclarePairedDelimiter\set{\lbrace}{\rbrace}   % {x}   set
+\newtheorem{note}{Note}
+
+\title{week4-5}
+\author{Xidai Lin}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+% Reading notes on
+%   Thomas P. Minka, "Old and New Matrix Algebra Useful for Statistics",
+%   Microsoft Research, December 28, 2000.
+% Notation follows the paper: bold capital letters are matrices, bold lowercase
+% letters are vectors. The vec operator is written \operatorname{vec} so that
+% the standard accent \vec{a} stays available.
+% ---------------------------------------------------------------------------
+
+\tableofcontents
+\newpage
+
+\section{Derivatives}
+
+\[
+d(\tr(A))=d\Bigl(\sum_{i=1}^{n} A_{ii}\Bigr)=\sum_{i=1}^{n} d(A_{ii})=\sum_{i=1}^{n} d(A)_{ii}=\tr(dA)
+\]
+
+\subsection*{Product rule}
+
+Vectors are written in bold ($\bm{x}$) following the paper's convention, and
+$X$ means the matrix-valued function $X(\bm{x})$; $dX \coloneqq X(\bm{x}+d\bm{x}) - X(\bm{x})$.
+Insert the missing term explicitly, so the same symbol is never read two ways:
+\begin{align*}
+    d(XY) &= X(\bm{x}+d\bm{x})Y(\bm{x}+d\bm{x}) - X(\bm{x})Y(\bm{x}) \\
+    &= \big[X(\bm{x}+d\bm{x})Y(\bm{x}+d\bm{x}) - X(\bm{x})Y(\bm{x}+d\bm{x})\big]
+       + \big[X(\bm{x})Y(\bm{x}+d\bm{x}) - X(\bm{x})Y(\bm{x})\big] \\
+    &= (dX)\,Y(\bm{x}+d\bm{x}) + X\,(dY) \\
+    &= (dX)Y + X(dY) + o(\|d\bm{x}\|)
+\end{align*}
+The last step drops the second-order term $dX\,dY$, which is the thing actually
+thrown away when we write ``$\bm{dx}\to\bm{0}$''.  Note the first bracket factors
+$Y(\bm{x}+d\bm{x})$, not $Y(\bm{x})$ --- that is where $dX\,dY$ comes from.
+
+\subsection*{Bilinear products: one rule covers three cases}
+
+The three multiplications used in this paper are all \emph{bilinear} maps of
+their two arguments, so they differentiate by the identical Leibniz rule.  For
+any bilinear $B(U,V)$, the expansion of $B(U+dU,\,V+dV)$ has four terms: two of
+first order, one of zeroth order (cancels against $B(U,V)$), and $B(dU,dV)$ of
+second order (dropped).  Hence
+\[
+d\,B(U,V) = (dU)\,B\,V + U\,B\,(dV)
+\]
+and the three instances are:
+\begin{align*}
+d(XY)   &= (dX)Y + X(dY) && \text{(ordinary product, \S1)} \\
+d(X\Kron Y) &= (dX)\Kron Y + X\Kron (dY) && \text{(Kronecker, \S2, eq.~32)} \\
+d(X\Had Y)  &= (dX)\Had Y + X\Had (dY) && \text{(Hadamard, \S5, eq.~54)}
+\end{align*}
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+product & entry / block & result size & bilinear? \\
+\midrule
+$XY$ & $\sum_k x_{ik}y_{kj}$ & $m\times q$ & yes \\
+$X\Kron Y$ & block $x_{ij}Y$ & $mp\times nq$ & yes \\
+$X\Had Y$ & $x_{ij}y_{ij}$ & $m\times n$ (needs same size) & yes \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Neither $\Kron$ nor $\Had$ is commutative ($X\Kron Y \ne Y\Kron X$ in general, and
+the two sides even have different block orderings), but both are associative and
+distributive.  $\Had$ does keep the size of its operands, $\Kron$ multiplies the
+dimensions --- which is why $d(X\Kron Y)$ lives in a space of size
+$\dim(X)\dim(Y)$ and is usually followed by $\operatorname{vec}$ before being used.
+
+The Hadamard rule needs no separate proof: by eq.~70 $A\Had B = R_n(A\Kron B)R_n^{\top}$
+for a fixed selection matrix $R_n$, i.e.\ $\Had$ is a \emph{linear image} of $\Kron$,
+and linear maps commute with differentiation.  Same for eq.~66,
+$\operatorname{vec}(A\Had B)=\operatorname{diag}(\operatorname{vec}A)\operatorname{vec}B$.
+
+\subsection*{Non-bilinear operations break the pattern}
+
+The Leibniz rule above is not universal --- it holds because of bilinearity, and
+operations that are not bilinear must be derived from scratch:
+\begin{align*}
+d(X^{-1}) &= -X^{-1}(dX)X^{-1} \\
+d\dt{X} &= \dt{X}\,\tr(X^{-1}dX) \\
+d(X^{\top}) &= (dX)^{\top} && \text{(linear, so no product rule at all)}
+\end{align*}
+The inverse is obtained by differentiating the constant $I = XX^{-1}$, not by a
+product rule applied to $X^{-1}$:
+\begin{align*}
+0 = d(I) &= d(XX^{-1}) = (dX)X^{-1} + X\,d(X^{-1}) \\
+\Longrightarrow\quad d(X^{-1}) &= -X^{-1}(dX)X^{-1}
+\end{align*}
+Left-multiplying by $X^{-1}$ kills the $(dX)X^{-1}$ term into
+$-X^{-1}(dX)X^{-1}$.  The minus sign comes from moving the term across the
+equals sign, and the two $X^{-1}$ factors cannot be reordered (no commutativity).
+
+\[
+d\det{A}=dA[aij]
+\]
+\begin{note}
+\textbf{The pipe in \texttt{|X|}.}  Minka writes $\dt{A}$ for the
+\emph{determinant}, not for absolute value (eq.~38:
+$\dt{A\Kron B}=\dt{A}^{\operatorname{rank}(B)}\dt{B}^{\operatorname{rank}(A)}$).
+Typing the bars bare has three problems:
+\begin{enumerate}
+  \item \verb"|" is a \emph{relation} symbol (mathcode \texttt{0x26A}, class 2),
+        so \LaTeX\ inserts a thick space on both sides: \verb"$A|B|C$" is spaced
+        like $A=B=C$, not like $A\lvert B\rvert C$.
+  \item The bars do not stretch; only \verb"\left| ... \right|" does.
+  \item $\dt{X}$ collides with scalar absolute value $\abs{x}$, so the meaning
+        has to be recovered from context.
+\end{enumerate}
+The fix is \verb"\lvert"/\verb"\rvert" (amsmath), which are opening/closing
+class, or the paired delimiters declared in the preamble:
+\begin{verbatim}
+\DeclarePairedDelimiter\abs{\lvert}{\rvert}   % |x|   absolute value
+\DeclarePairedDelimiter\dt{\lvert}{\rvert}    % |X|   determinant (Minka)
+\DeclarePairedDelimiter\norm{\lVert}{\rVert}  % ||X|| norm
+\end{verbatim}
+\verb"\abs{X}" gives fixed-size bars; \verb"\abs*{X}" auto-sizes with
+\verb"\left...\right", which is what tall contents such as
+\verb"\abs*{\frac{a}{b}}" need --- the unstarred form gives single-height bars.
+Note that \texttt{mathtools} does \emph{not} predefine \verb"\abs" or
+\verb"\norm": it only supplies \verb"\DeclarePairedDelimiter", so the
+definitions above have to be written by hand.
+\end{note}
+
+\section{Kronecker product and vec}
+
+\section{Vec-transpose}
+
+\section{Multilinear forms}
+
+\section{Hadamard product and diag}
+
+\section{Inverting partitioned matrices}
+
+\section{Polar decomposition}
+
+\section{Hessians}
+
+\end{document}
